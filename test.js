@@ -1,6 +1,7 @@
 import { tool } from "@langchain/core/tools";
 import {
   END,
+  MemorySaver,
   MessagesAnnotation,
   START,
   StateGraph,
@@ -14,6 +15,8 @@ import "dotenv/config";
 const app = express();
 
 app.use(express.json());
+
+const checkPointer = new MemorySaver();
 
 const hostAssigner = tool(
   async ({ site }) => {
@@ -51,12 +54,15 @@ const graph = new StateGraph(MessagesAnnotation)
     __end__: END,
   })
   .addEdge("tools", "call_llm")
-  .compile();
+  .compile({ checkpointer: checkPointer });
 
 app.post("/chat", async (req, res) => {
   const { input } = req.body;
 
-  const response = await graph.invoke({ messages: [new HumanMessage(input)] });
+  const response = await graph.invoke(
+    { messages: [new HumanMessage(input)] },
+    { configurable: { thread_id: "user1" } },
+  );
 
   return res
     .status(200)
